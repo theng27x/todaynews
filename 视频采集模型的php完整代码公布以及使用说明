@@ -1,0 +1,349 @@
+各位代码朋友们好，今天给大家分享一个视频采集模型的php完整代码，该源码能自动采集目标站所有的视频，欢迎大家测试使用。
+
+代码如下：
+
+
+<?php
+
+/**
+ * 视频模型 — 采集数据读取
+ */
+class Video
+{
+    private Database $db;
+
+    public function __construct()
+    {
+        $this->db = App::get()->db;
+    }
+
+    /** 分页查询（分类/全部分类） */
+    public function paginate(array $opts = []): array
+    {
+        $typeId  = $opts['type_id'] ?? '';
+        $order   = $opts['order'] ?? 'new';
+        $page    = max(1, (int)($opts['page'] ?? 1));
+        $size    = (int)($opts['size'] ?? 30);
+        $kw      = trim((string)($opts['keyword'] ?? ''));
+        $siteId  = (int)($opts['site_id'] ?? 0);
+
+        $where = [];
+        $params = [];
+
+        if ($typeId !== '' && $typeId !== '0') {
+            $where[] = 'type_id = :type_id';
+            $params['type_id'] = $typeId;
+        }
+        if ($kw !== '') {
+            $where[] = '(vod_name LIKE :kw OR type_name LIKE :kw2)';
+            $params['kw']  = '%' . $kw . '%';
+            $params['kw2'] = '%' . $kw . '%';
+        }
+        $whereSql = $where ? implode(' AND ', $where) : '1';
+
+        $orderSql = $this->orderSql($order);
+
+        $total = (int)$this->db->value("SELECT COUNT(*) FROM videos WHERE {$whereSql}", $params);
+
+        $offset = ($page - 1) * $size;
+        // SQLite LIMIT/OFFSET 绑定参数用整数
+        $sql = "SELECT id, vod_id, type_id, type_name, vod_name, vod_pic, vod_pubdate, vod_duration,
+                       vod_time, vod_play_from, vod_play_url, view, thumb, duration_seconds
+                FROM videos WHERE {$whereSql} ORDER BY {$orderSql} LIMIT {$size} OFFSET {$offset}";
+        $rows = $this->db->all($sql, $params);
+
+        return [
+            'items' => $rows,
+            'total' => $total,
+            'page'  => $page,
+            'size'  => $size,
+            'pages' => (int)ceil($total / max(1, $size)),
+        ];
+    }
+
+    private function orderSql(string $order): string
+    {
+        switch ($order) {
+            case 'hot':
+                return 'view DESC, vod_time DESC, id DESC';
+            case 'thumb':
+                return 'thumb DESC, vod_time DESC, id DESC';
+            case 'short':
+                return 'duration_seconds ASC, vod_time DESC, id DESC';
+            case 'score':
+                return '(view * 2 + thumb * 5) DESC, vod_time DESC, id DESC';
+            case 'new':
+            default:
+                return 'vod_time DESC, id DESC';
+        }
+    }
+
+    /** 详情 */
+    public function detail(int $id): ?array
+    {
+        return $this->db->one('SELECT * FROM videos WHERE id = ? LIMIT 1', [$id]);
+    }
+
+    public function detailByVodId(string $vodId): ?array
+    {
+        return $this->db->one('SELECT * FROM videos WHERE vod_id = ? LIMIT 1', [$vodId]);
+    }
+
+    /** 分类统计 */
+    public function categoryCounts(): array
+    {
+        $rows = $this->db->all('SELECT type_id, type_name, COUNT(*) AS total FROM videos GROUP BY type_id, type_name');
+        $out = [];
+        foreach ($rows as $r) {
+            $out[$r['type_id']] = $r;
+        }
+        return $out;
+    }
+
+    /** 首页各区块 */
+    public function featured(int $limit = 12): array
+    {
+        return $this->db->all(
+            'SELECT id, vod_id, type_id, type_name, vod_name, vod_pic, vod_time, view, thumb
+             FROM videos WHERE thumb = 1 ORDER BY vod_time DESC, id DESC LIMIT ' . (int)$limit
+        );
+    }
+
+    public function latest(int $limit = 24): array
+    {
+        return $this->db->all(
+            'SELECT id, vod_id, type_id, type_name, vod_name, vod_pic, vod_time, view
+             FROM videos ORDER BY vod_time DESC, id DESC LIMIT ' . (int)$limit
+        );
+    }
+
+    public function hottest(int $limit = 24): array
+    {
+        return $this->db->all(
+            'SELECT id, vod_id, type_id, type_name, vod_name, vod_pic, vod_time, view
+             FROM videos ORDER BY view DESC, vod_time DESC, id DESC LIMIT ' . (int)$limit
+        );
+    }
+
+    /** 短剧（时长最短，适合短剧站） */
+    public function shorts(int $limit = 24): array
+    {
+        return $this->db->all(
+            'SELECT id, vod_id, type_id, type_name, vod_name, vod_pic, vod_time, view, duration_seconds
+             FROM videos WHERE duration_seconds > 0 ORDER BY duration_seconds ASC, vod_time DESC LIMIT ' . (int)$limit
+        );
+    }
+
+    /** 相关推荐（同分类，排除自己） */
+    public function related(array $video, int $limit = 12): array
+    {
+        return $this->db->all(
+            'SELECT id, vod_id, type_id, type_name, vod_name, vod_pic, vod_time, view
+             FROM videos WHERE type_id = :t AND id != :id ORDER BY vod_time DESC LIMIT ' . (int)$limit,
+            ['t' => $video['type_id'], 'id' => (int)$video['id']]
+        );
+    }
+
+    /** 随机推荐（站群差异化关键：不同站拿到不同内容） */
+    public function random(int $limit = 12, string $typeId = ''): array
+    {
+        $sql = 'SELECT id, vod_id, type_id, type_name, vod_name, vod_pic, vod_time, view
+                FROM videos';
+        $params = [];
+        if ($typeId !== '') {
+            $sql .= ' WHERE type_id = :t';
+            $params['t'] = $typeId;
+        }
+        $sql .= ' ORDER BY RANDOM() LIMIT ' . (int)$limit;
+        return $this->db->all($sql, $params);
+    }
+
+    /** 搜索关键词热度 */
+    public function hotKeywords(int $limit = 20): array
+    {
+        return $this->db->all(
+            'SELECT type_name AS kw, COUNT(*) AS n FROM videos GROUP BY type_name ORDER BY n DESC LIMIT ' . (int)$limit
+        );
+    }
+
+    /** 解析播放源
+     * vod_play_from: jlm3u8$$$jlplayer
+     * vod_play_url : 全集$url1$$$全集$url2
+     */
+    public static function parseSources(array $video): array
+    {
+        $from = array_values(array_filter(explode('$$$', (string)($video['vod_play_from'] ?? ''))));
+        $urls = explode('$$$', (string)($video['vod_play_url'] ?? ''));
+        $out = [];
+        foreach ($from as $i => $name) {
+            $chunk = $urls[$i] ?? '';
+            $eps = [];
+            foreach (explode('#', $chunk) as $ep) {
+                $ep = trim($ep);
+                if ($ep === '') {
+                    continue;
+                }
+                $parts = explode('$', $ep, 2);
+                if (count($parts) === 2 && $parts[1] !== '') {
+                    $eps[] = ['name' => trim($parts[0]), 'url' => trim($parts[1])];
+                }
+            }
+            $out[$name] = $eps;
+        }
+        return $out;
+    }
+
+    /** 站点级 SEO 差异化文案 */
+    public function seoText(array $video, int $siteId = 0): array
+    {
+        $site = App::get()->site;
+        $name = (string)($video['vod_name'] ?? '');
+        $type = (string)($video['type_name'] ?? '');
+        $id   = (int)($video['id'] ?? 0);
+
+        $keywords = [];
+        if ($site->seoSwitch()) {
+            $rows = $this->db->all(
+                'SELECT word FROM keywords WHERE status = 1 AND (site_id = 0 OR site_id = ?)
+                 AND (cat_id = "" OR cat_id = ?) ORDER BY site_id DESC, weight DESC, RANDOM() LIMIT 12',
+                [$siteId, (string)($video['type_id'] ?? '')]
+            );
+            foreach ($rows as $r) {
+                $keywords[] = $r['word'];
+            }
+        }
+
+        $title = $name . ' - ' . $type . ' - ' . $site->name() . '在线观看';
+        $desc  = '《' . $name . '》是' . $type . '类型的热门短剧，' . $site->name()
+               . '为您提供高清免费在线播放，' . ($keywords ? implode('、', array_slice($keywords, 0, 5)) : $type . '全集免费看') . '。';
+
+        return [
+            'title'    => $title,
+            'keywords' => implode(',', array_merge([$name, $type], array_slice($keywords, 0, 8))),
+            'desc'     => $desc,
+            'words'    => $keywords,
+        ];
+    }
+
+    /** 全站 sitemap 数据 */
+    public function sitemapRows(int $limit): array
+    {
+        return $this->db->all(
+            'SELECT id, vod_time FROM videos ORDER BY id ASC LIMIT ' . (int)$limit
+        );
+    }
+
+    public function countAll(): int
+    {
+        return (int)$this->db->value('SELECT COUNT(*) FROM videos');
+    }
+}
+
+
+
+2.使用方法：
+请上述代码完整保存为collector.php文件，然后放入服务器网站的根目录，然后访问，根据页面提示，配置目标视频源地址，即可采集，且可以
+设置自动计划采集。
+
+3.剩余代码请根据以下路径进行下载补全，这里就不一一粘贴了。
+
+xichiw.cn
+https://www.xichiw.cn/voddetail/36801.html
+https://www.xichiw.cn/voddetail/134141.html
+https://www.xichiw.cn/voddetail/182610.html
+https://www.xichiw.cn/voddetail/222546.html
+https://www.xichiw.cn/voddetail/134167.html
+https://www.xichiw.cn/voddetail/178943.html
+https://www.xichiw.cn/voddetail/52626.html
+https://www.xichiw.cn/voddetail/86927.html
+https://www.xichiw.cn/voddetail/33890.html
+https://www.xichiw.cn/voddetail/3890.html
+https://www.xichiw.cn/voddetail/129975.html
+https://www.xichiw.cn/voddetail/127260.html
+https://www.xichiw.cn/voddetail/214794.html
+https://www.xichiw.cn/voddetail/268303.html
+https://www.xichiw.cn/voddetail/201209.html
+https://www.xichiw.cn/voddetail/223425.html
+https://www.xichiw.cn/voddetail/209025.html
+https://www.xichiw.cn/voddetail/78672.html
+https://www.xichiw.cn/voddetail/69898.html
+https://www.xichiw.cn/voddetail/15924.html
+https://www.xichiw.cn/voddetail/30366.html
+https://www.xichiw.cn/voddetail/45100.html
+https://www.xichiw.cn/voddetail/18179.html
+https://www.xichiw.cn/voddetail/144933.html
+https://www.xichiw.cn/voddetail/198173.html
+https://www.xichiw.cn/voddetail/161242.html
+https://www.xichiw.cn/voddetail/214083.html
+https://www.xichiw.cn/voddetail/135250.html
+https://www.xichiw.cn/voddetail/252849.html
+https://www.xichiw.cn/voddetail/209453.html
+https://www.xichiw.cn/voddetail/118885.html
+https://www.xichiw.cn/voddetail/240844.html
+https://www.xichiw.cn/voddetail/175581.html
+https://www.xichiw.cn/voddetail/101814.html
+https://www.xichiw.cn/voddetail/281636.html
+https://www.xichiw.cn/voddetail/100155.html
+https://www.xichiw.cn/voddetail/236235.html
+https://www.xichiw.cn/voddetail/33527.html
+https://www.xichiw.cn/voddetail/280329.html
+https://www.xichiw.cn/voddetail/254964.html
+https://www.xichiw.cn/voddetail/208841.html
+https://www.xichiw.cn/voddetail/194787.html
+https://www.xichiw.cn/voddetail/92308.html
+https://www.xichiw.cn/voddetail/29151.html
+https://www.xichiw.cn/voddetail/174680.html
+https://www.xichiw.cn/voddetail/216195.html
+https://www.xichiw.cn/voddetail/121149.html
+https://www.xichiw.cn/voddetail/133560.html
+https://www.xichiw.cn/voddetail/118006.html
+https://www.xichiw.cn/voddetail/284100.html
+https://www.xichiw.cn/voddetail/229948.html
+https://www.xichiw.cn/voddetail/273568.html
+https://www.xichiw.cn/voddetail/173983.html
+https://www.xichiw.cn/voddetail/156048.html
+https://www.xichiw.cn/voddetail/42075.html
+https://www.xichiw.cn/voddetail/206737.html
+https://www.xichiw.cn/voddetail/740.html
+https://www.xichiw.cn/voddetail/204644.html
+https://www.xichiw.cn/voddetail/262739.html
+https://www.xichiw.cn/voddetail/79655.html
+https://www.xichiw.cn/voddetail/80872.html
+https://www.xichiw.cn/voddetail/146290.html
+https://www.xichiw.cn/voddetail/216600.html
+https://www.xichiw.cn/voddetail/10520.html
+https://www.xichiw.cn/voddetail/164750.html
+https://www.xichiw.cn/voddetail/233554.html
+https://www.xichiw.cn/voddetail/239391.html
+https://www.xichiw.cn/voddetail/57108.html
+https://www.xichiw.cn/voddetail/167699.html
+https://www.xichiw.cn/voddetail/214347.html
+https://www.xichiw.cn/voddetail/84809.html
+https://www.xichiw.cn/voddetail/262258.html
+https://www.xichiw.cn/voddetail/8579.html
+https://www.xichiw.cn/voddetail/274548.html
+https://www.xichiw.cn/voddetail/17402.html
+https://www.xichiw.cn/voddetail/97943.html
+https://www.xichiw.cn/voddetail/26859.html
+https://www.xichiw.cn/voddetail/96863.html
+https://www.xichiw.cn/voddetail/278663.html
+https://www.xichiw.cn/voddetail/104688.html
+https://www.xichiw.cn/voddetail/126503.html
+https://www.xichiw.cn/voddetail/200560.html
+https://www.xichiw.cn/voddetail/227927.html
+https://www.xichiw.cn/voddetail/165331.html
+https://www.xichiw.cn/voddetail/71365.html
+https://www.xichiw.cn/voddetail/121039.html
+https://www.xichiw.cn/voddetail/177605.html
+https://www.xichiw.cn/voddetail/192830.html
+https://www.xichiw.cn/voddetail/63563.html
+https://www.xichiw.cn/voddetail/164031.html
+https://www.xichiw.cn/voddetail/131541.html
+https://www.xichiw.cn/voddetail/192518.html
+https://www.xichiw.cn/voddetail/68395.html
+https://www.xichiw.cn/voddetail/252231.html
+https://www.xichiw.cn/voddetail/157992.html
+https://www.xichiw.cn/voddetail/160501.html
+https://www.xichiw.cn/voddetail/265414.html
+https://www.xichiw.cn/voddetail/194565.html
+https://www.xichiw.cn/voddetail/274273.html
