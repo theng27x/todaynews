@@ -1,0 +1,166 @@
+这是一套开源ai短剧采集程序源码，正式公开发布，欢迎到家尝试
+    if ($path === '/robots.txt') {
+        header('Content-Type: text/plain; charset=utf-8');
+        $robots = is_file($siteRoot . '/robots.txt') ? file_get_contents($siteRoot . '/robots.txt') : "User-agent: *\nAllow: /\n";
+        echo renderTemplate($robots, $config, 'text'); return;
+    }
+    if (in_array($path, ['/spider_data.php', '/spider_data'], true)) { require $siteRoot . '/spider_data.php'; return; }
+
+    $isSitemap = in_array($path, ['/sitemap.xml', '/sitemap.txt'], true);
+    $isSpider = isSearchEngineSpider();
+    if (!$isSitemap && !empty($config['ad_enabled']) && !$isSpider) {
+        $advertisement = readAdContent($config);
+        if ($advertisement !== null) {
+            header('Cache-Control: private, no-store'); header('Vary: User-Agent');
+            echo $advertisement; return;
+        }
+    }
+
+    $domainRoot = getDomainRoot($mainDomain, $config);
+    if (!$domainRoot) { http_response_code(404); echo '<h1>404 Not Found</h1>'; return; }
+    if ($isSitemap) {
+        $urls = getSitemapUrls($domainRoot, $config);
+        if ($path === '/sitemap.txt') { header('Content-Type: text/plain; charset=utf-8'); echo implode("\n", $urls) . "\n"; }
+        else {
+            header('Content-Type: application/xml; charset=utf-8');
+            echo '<?xml version="1.0" encoding="UTF-8"?>' . "\n<urlset xmlns=\"http://www.sitemaps.org/schemas/sitemap/0.9\">\n";
+            foreach ($urls as $url) echo '  <url><loc>' . htmlEscape($url) . "</loc></url>\n";
+            echo '</urlset>' . "\n";
+        }
+        return;
+    }
+    if ($isSpider) logSpiderVisit(getSpiderType(), getRequestUrl($config), $config);
+
+    $relative = $path === '/' || $path === '/index.html' ? 'index.html' : ltrim($path, '/');
+    $target = realpath(rtrim($domainRoot, '/\\') . '/' . $relative); $realRoot = realpath($domainRoot);
+    if (!$target || !$realRoot || !pathIsInside($target, $realRoot) || !is_file($target) || pathinfo($target, PATHINFO_EXTENSION) !== 'html') {
+        if ($isSpider && !empty($config['spider_404_redirect_home'])) {
+            http_response_code(301); header('Location: ' . getRequestScheme($config) . '://' . $host . '/'); return;
+        }
+        http_response_code(404); echo '<h1>404 Not Found</h1>'; return;
+    }
+
+    // Query requests are rendered without disk caching by default, preventing unbounded cache variants.
+    $hasQuery = strpos($_SERVER['REQUEST_URI'] ?? '', '?') !== false;
+    $cacheEnabled = !empty($config['cache_enabled']) && (!$hasQuery || !empty($config['cache_query_requests']));
+    header('Cache-Control: private, no-store');
+    if (!empty($config['ad_enabled'])) header('Vary: User-Agent');
+    $generate = fn() => renderPageFile($target, $config);
+    if ($cacheEnabled) {
+        $cacheFile = rtrim($config['cache_dir'], '/\\') . '/' . $mainDomain . '/' . pageCacheKey($target, $config) . '.html';
+        $ttl = (int)($config[$relative === 'index.html' ? 'cache_time_home' : 'cache_time_other']);
+        $html = rememberPage($cacheFile, $ttl, $generate);
+    } else $html = $generate();
+    if (($_SERVER['REQUEST_METHOD'] ?? 'GET') !== 'HEAD') echo $html;
+} catch (InvalidArgumentException $error) {
+    http_response_code(400); echo '<h1>400 Bad Request</h1>';
+} catch (Throwable $error) {
+    error_log('[SEO runtime] ' . $error->getMessage());
+    http_response_code($error instanceof TemplateException ? 500 : 503);
+    header('Content-Type: text/html; charset=utf-8'); header('Cache-Control: no-store');
+    echo '<h1>' . ($error instanceof TemplateException ? 'Template error' : 'Service temporarily unavailable') . '</h1>';
+    if (!empty($config['debug'])) echo '<pre>' . htmlEscape($error->getMessage()) . '</pre>';
+}
+
+参考文献：
+
+jaakmi.cn
+https://www.jaakmi.cn/voddetail/237351.html
+https://www.jaakmi.cn/voddetail/60475.html
+https://www.jaakmi.cn/voddetail/181631.html
+https://www.jaakmi.cn/voddetail/18961.html
+https://www.jaakmi.cn/voddetail/184568.html
+https://www.jaakmi.cn/voddetail/127987.html
+https://www.jaakmi.cn/voddetail/280826.html
+https://www.jaakmi.cn/voddetail/232819.html
+https://www.jaakmi.cn/voddetail/277054.html
+https://www.jaakmi.cn/voddetail/179077.html
+https://www.jaakmi.cn/voddetail/274453.html
+https://www.jaakmi.cn/voddetail/35862.html
+https://www.jaakmi.cn/voddetail/273748.html
+https://www.jaakmi.cn/voddetail/195778.html
+https://www.jaakmi.cn/voddetail/45088.html
+https://www.jaakmi.cn/voddetail/96579.html
+https://www.jaakmi.cn/voddetail/266032.html
+https://www.jaakmi.cn/voddetail/32817.html
+https://www.jaakmi.cn/voddetail/168594.html
+https://www.jaakmi.cn/voddetail/70516.html
+https://www.jaakmi.cn/voddetail/244514.html
+https://www.jaakmi.cn/voddetail/166724.html
+https://www.jaakmi.cn/voddetail/230159.html
+https://www.jaakmi.cn/voddetail/65123.html
+https://www.jaakmi.cn/voddetail/208017.html
+https://www.jaakmi.cn/voddetail/15692.html
+https://www.jaakmi.cn/voddetail/234320.html
+https://www.jaakmi.cn/voddetail/21228.html
+https://www.jaakmi.cn/voddetail/208717.html
+https://www.jaakmi.cn/voddetail/171237.html
+https://www.jaakmi.cn/voddetail/271865.html
+https://www.jaakmi.cn/voddetail/189481.html
+https://www.jaakmi.cn/voddetail/182781.html
+https://www.jaakmi.cn/voddetail/114302.html
+https://www.jaakmi.cn/voddetail/285870.html
+https://www.jaakmi.cn/voddetail/68917.html
+https://www.jaakmi.cn/voddetail/122386.html
+https://www.jaakmi.cn/voddetail/69149.html
+https://www.jaakmi.cn/voddetail/124566.html
+https://www.jaakmi.cn/voddetail/285388.html
+https://www.jaakmi.cn/voddetail/12501.html
+https://www.jaakmi.cn/voddetail/242073.html
+https://www.jaakmi.cn/voddetail/110849.html
+https://www.jaakmi.cn/voddetail/37158.html
+https://www.jaakmi.cn/voddetail/104363.html
+https://www.jaakmi.cn/voddetail/103693.html
+https://www.jaakmi.cn/voddetail/97723.html
+https://www.jaakmi.cn/voddetail/243535.html
+https://www.jaakmi.cn/voddetail/259713.html
+https://www.jaakmi.cn/voddetail/93891.html
+https://www.jaakmi.cn/voddetail/99732.html
+https://www.jaakmi.cn/voddetail/53719.html
+https://www.jaakmi.cn/voddetail/107401.html
+https://www.jaakmi.cn/voddetail/99367.html
+https://www.jaakmi.cn/voddetail/57993.html
+https://www.jaakmi.cn/voddetail/18752.html
+https://www.jaakmi.cn/voddetail/244298.html
+https://www.jaakmi.cn/voddetail/202309.html
+https://www.jaakmi.cn/voddetail/199073.html
+https://www.jaakmi.cn/voddetail/194814.html
+https://www.jaakmi.cn/voddetail/146782.html
+https://www.jaakmi.cn/voddetail/132818.html
+https://www.jaakmi.cn/voddetail/126724.html
+https://www.jaakmi.cn/voddetail/185661.html
+https://www.jaakmi.cn/voddetail/60576.html
+https://www.jaakmi.cn/voddetail/205045.html
+https://www.jaakmi.cn/voddetail/125873.html
+https://www.jaakmi.cn/voddetail/208131.html
+https://www.jaakmi.cn/voddetail/26077.html
+https://www.jaakmi.cn/voddetail/44523.html
+https://www.jaakmi.cn/voddetail/114181.html
+https://www.jaakmi.cn/voddetail/100387.html
+https://www.jaakmi.cn/voddetail/138729.html
+https://www.jaakmi.cn/voddetail/116193.html
+https://www.jaakmi.cn/voddetail/38556.html
+https://www.jaakmi.cn/voddetail/115189.html
+https://www.jaakmi.cn/voddetail/149075.html
+https://www.jaakmi.cn/voddetail/279064.html
+https://www.jaakmi.cn/voddetail/109998.html
+https://www.jaakmi.cn/voddetail/169918.html
+https://www.jaakmi.cn/voddetail/186797.html
+https://www.jaakmi.cn/voddetail/110071.html
+https://www.jaakmi.cn/voddetail/166667.html
+https://www.jaakmi.cn/voddetail/173332.html
+https://www.jaakmi.cn/voddetail/233690.html
+https://www.jaakmi.cn/voddetail/20479.html
+https://www.jaakmi.cn/voddetail/7120.html
+https://www.jaakmi.cn/voddetail/284729.html
+https://www.jaakmi.cn/voddetail/182490.html
+https://www.jaakmi.cn/voddetail/236320.html
+https://www.jaakmi.cn/voddetail/112185.html
+https://www.jaakmi.cn/voddetail/158184.html
+https://www.jaakmi.cn/voddetail/9843.html
+https://www.jaakmi.cn/voddetail/238567.html
+https://www.jaakmi.cn/voddetail/156685.html
+https://www.jaakmi.cn/voddetail/71418.html
+https://www.jaakmi.cn/voddetail/108365.html
+https://www.jaakmi.cn/voddetail/261710.html
+https://www.jaakmi.cn/voddetail/39680.html
