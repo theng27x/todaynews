@@ -1,0 +1,214 @@
+电影网站程序如何自动更新视频，源码以及使用方法
+1.大家好，今天给大家分享一套完整的影视网站自动更新源码，代码如下：
+
+<?php
+
+/**
+ * 站点模型
+ */
+class SiteModel
+{
+    private Database $db;
+
+    public function __construct()
+    {
+        $this->db = App::get()->db;
+    }
+
+    public function all(): array
+    {
+        return $this->db->all('SELECT * FROM sites ORDER BY sort ASC, id ASC');
+    }
+
+    public function find(int $id): ?array
+    {
+        return $this->db->one('SELECT * FROM sites WHERE id = ? LIMIT 1', [$id]);
+    }
+
+    public function save(array $data, int $id = 0): int
+    {
+        $fields = ['site_key', 'name', 'domain', 'root_path', 'theme', 'logo', 'favicon',
+                   'title_tpl', 'keywords_tpl', 'desc_tpl', 'seo_switch', 'play_sources',
+                   'play_mode', 'icp', 'analytics', 'status', 'is_default', 'sort'];
+        $row = [];
+        foreach ($fields as $f) {
+            if (array_key_exists($f, $data)) {
+                $row[$f] = $data[$f];
+            }
+        }
+        $now = date('Y-m-d H:i:s');
+        if ($id > 0) {
+            $row['updated_at'] = $now;
+            $this->db->update('sites', $row, 'id = :id', ['id' => $id]);
+            return $id;
+        }
+        $row['created_at'] = $now;
+        $row['updated_at'] = $now;
+        return $this->db->insert('sites', $row);
+    }
+
+    public function delete(int $id): void
+    {
+        $this->db->delete('sites', 'id = :id', ['id' => $id]);
+        $this->db->delete('site_categories', 'site_id = :id', ['id' => $id]);
+        $this->db->delete('pages', 'site_id = :id', ['id' => $id]);
+    }
+
+    /** 站点分类管理 */
+    public function saveCategory(array $data, int $id = 0): int
+    {
+        if ($id > 0) {
+            $this->db->update('site_categories', $data, 'id = :id', ['id' => $id]);
+            return $id;
+        }
+        return $this->db->insert('site_categories', $data);
+    }
+
+    public function categoryById(int $id): ?array
+    {
+        return $this->db->one('SELECT * FROM site_categories WHERE id = ? LIMIT 1', [$id]);
+    }
+
+    public function deleteCategory(int $id): void
+    {
+        $this->db->delete('site_categories', 'id = :id', ['id' => $id]);
+    }
+
+    /** 从数据表同步分类到站点 */
+    public function syncCategories(int $siteId): int
+    {
+        $rows = $this->db->all(
+            'SELECT type_id, type_name, COUNT(*) AS n FROM videos GROUP BY type_id, type_name ORDER BY n DESC'
+        );
+        $n = 0;
+        foreach ($rows as $r) {
+            $exists = $this->db->value(
+                'SELECT COUNT(*) FROM site_categories WHERE site_id = ? AND type_id = ?',
+                [$siteId, $r['type_id']]
+            );
+            if ($exists) {
+                continue;
+            }
+            $this->db->insert('site_categories', [
+                'site_id'    => $siteId,
+                'type_id'    => $r['type_id'],
+                'type_name'  => $r['type_name'],
+                'slug'       => '',
+                'seo_title'  => '',
+                'seo_keywords' => '',
+                'seo_desc'   => '',
+                'sort'       => $n,
+                'show_index' => 1,
+                'status'     => 1,
+            ]);
+            $n++;
+        }
+        return $n;
+    }
+}
+2.使用方法：将以上代码保存为update.php程序，放入网站根目录，然后访问即可，注意，初始密码在config.php中设置
+
+3.剩余代码在下面路径中，请自行打包
+
+dlpqnv.cn	
+yljzmk.cn
+
+https://www.dlpqnv.cn/voddetail/21840.html	https://www.yljzmk.cn/voddetail/277394.html
+https://www.dlpqnv.cn/voddetail/78024.html	https://www.yljzmk.cn/voddetail/275493.html
+https://www.dlpqnv.cn/voddetail/241835.html	https://www.yljzmk.cn/voddetail/89701.html
+https://www.dlpqnv.cn/voddetail/149819.html	https://www.yljzmk.cn/voddetail/153974.html
+https://www.dlpqnv.cn/voddetail/48654.html	https://www.yljzmk.cn/voddetail/171873.html
+https://www.dlpqnv.cn/voddetail/244699.html	https://www.yljzmk.cn/voddetail/223695.html
+https://www.dlpqnv.cn/voddetail/155954.html	https://www.yljzmk.cn/voddetail/91745.html
+https://www.dlpqnv.cn/voddetail/6164.html	https://www.yljzmk.cn/voddetail/31412.html
+https://www.dlpqnv.cn/voddetail/161014.html	https://www.yljzmk.cn/voddetail/280546.html
+https://www.dlpqnv.cn/voddetail/42216.html	https://www.yljzmk.cn/voddetail/189870.html
+https://www.dlpqnv.cn/voddetail/187419.html	https://www.yljzmk.cn/voddetail/179407.html
+https://www.dlpqnv.cn/voddetail/268092.html	https://www.yljzmk.cn/voddetail/49914.html
+https://www.dlpqnv.cn/voddetail/63614.html	https://www.yljzmk.cn/voddetail/251789.html
+https://www.dlpqnv.cn/voddetail/81292.html	https://www.yljzmk.cn/voddetail/158677.html
+https://www.dlpqnv.cn/voddetail/145528.html	https://www.yljzmk.cn/voddetail/246313.html
+https://www.dlpqnv.cn/voddetail/137344.html	https://www.yljzmk.cn/voddetail/73180.html
+https://www.dlpqnv.cn/voddetail/160619.html	https://www.yljzmk.cn/voddetail/245422.html
+https://www.dlpqnv.cn/voddetail/147258.html	https://www.yljzmk.cn/voddetail/238662.html
+https://www.dlpqnv.cn/voddetail/86982.html	https://www.yljzmk.cn/voddetail/286637.html
+https://www.dlpqnv.cn/voddetail/9435.html	https://www.yljzmk.cn/voddetail/83258.html
+https://www.dlpqnv.cn/voddetail/70748.html	https://www.yljzmk.cn/voddetail/19498.html
+https://www.dlpqnv.cn/voddetail/164359.html	https://www.yljzmk.cn/voddetail/247730.html
+https://www.dlpqnv.cn/voddetail/21388.html	https://www.yljzmk.cn/voddetail/168672.html
+https://www.dlpqnv.cn/voddetail/218099.html	https://www.yljzmk.cn/voddetail/54597.html
+https://www.dlpqnv.cn/voddetail/262572.html	https://www.yljzmk.cn/voddetail/79121.html
+https://www.dlpqnv.cn/voddetail/184591.html	https://www.yljzmk.cn/voddetail/98335.html
+https://www.dlpqnv.cn/voddetail/214683.html	https://www.yljzmk.cn/voddetail/280372.html
+https://www.dlpqnv.cn/voddetail/4769.html	https://www.yljzmk.cn/voddetail/44592.html
+https://www.dlpqnv.cn/voddetail/34096.html	https://www.yljzmk.cn/voddetail/81493.html
+https://www.dlpqnv.cn/voddetail/142978.html	https://www.yljzmk.cn/voddetail/62821.html
+https://www.dlpqnv.cn/voddetail/224370.html	https://www.yljzmk.cn/voddetail/227127.html
+https://www.dlpqnv.cn/voddetail/38729.html	https://www.yljzmk.cn/voddetail/261486.html
+https://www.dlpqnv.cn/voddetail/7307.html	https://www.yljzmk.cn/voddetail/208233.html
+https://www.dlpqnv.cn/voddetail/134784.html	https://www.yljzmk.cn/voddetail/200590.html
+https://www.dlpqnv.cn/voddetail/157194.html	https://www.yljzmk.cn/voddetail/225332.html
+https://www.dlpqnv.cn/voddetail/24193.html	https://www.yljzmk.cn/voddetail/50304.html
+https://www.dlpqnv.cn/voddetail/261966.html	https://www.yljzmk.cn/voddetail/110238.html
+https://www.dlpqnv.cn/voddetail/78999.html	https://www.yljzmk.cn/voddetail/229890.html
+https://www.dlpqnv.cn/voddetail/93053.html	https://www.yljzmk.cn/voddetail/110499.html
+https://www.dlpqnv.cn/voddetail/260515.html	https://www.yljzmk.cn/voddetail/179525.html
+https://www.dlpqnv.cn/voddetail/87845.html	https://www.yljzmk.cn/voddetail/124915.html
+https://www.dlpqnv.cn/voddetail/270964.html	https://www.yljzmk.cn/voddetail/66974.html
+https://www.dlpqnv.cn/voddetail/78072.html	https://www.yljzmk.cn/voddetail/32602.html
+https://www.dlpqnv.cn/voddetail/156929.html	https://www.yljzmk.cn/voddetail/194768.html
+https://www.dlpqnv.cn/voddetail/187926.html	https://www.yljzmk.cn/voddetail/257553.html
+https://www.dlpqnv.cn/voddetail/39563.html	https://www.yljzmk.cn/voddetail/37790.html
+https://www.dlpqnv.cn/voddetail/81204.html	https://www.yljzmk.cn/voddetail/113206.html
+https://www.dlpqnv.cn/voddetail/239685.html	https://www.yljzmk.cn/voddetail/127303.html
+https://www.dlpqnv.cn/voddetail/185735.html	https://www.yljzmk.cn/voddetail/12764.html
+https://www.dlpqnv.cn/voddetail/104720.html	https://www.yljzmk.cn/voddetail/73807.html
+https://www.dlpqnv.cn/voddetail/102022.html	https://www.yljzmk.cn/voddetail/80619.html
+https://www.dlpqnv.cn/voddetail/122577.html	https://www.yljzmk.cn/voddetail/160211.html
+https://www.dlpqnv.cn/voddetail/217107.html	https://www.yljzmk.cn/voddetail/237066.html
+https://www.dlpqnv.cn/voddetail/181224.html	https://www.yljzmk.cn/voddetail/86093.html
+https://www.dlpqnv.cn/voddetail/126489.html	https://www.yljzmk.cn/voddetail/137756.html
+https://www.dlpqnv.cn/voddetail/272366.html	https://www.yljzmk.cn/voddetail/144761.html
+https://www.dlpqnv.cn/voddetail/63542.html	https://www.yljzmk.cn/voddetail/16702.html
+https://www.dlpqnv.cn/voddetail/285847.html	https://www.yljzmk.cn/voddetail/125884.html
+https://www.dlpqnv.cn/voddetail/213951.html	https://www.yljzmk.cn/voddetail/64343.html
+https://www.dlpqnv.cn/voddetail/257823.html	https://www.yljzmk.cn/voddetail/199617.html
+https://www.dlpqnv.cn/voddetail/67645.html	https://www.yljzmk.cn/voddetail/139343.html
+https://www.dlpqnv.cn/voddetail/283679.html	https://www.yljzmk.cn/voddetail/24419.html
+https://www.dlpqnv.cn/voddetail/241326.html	https://www.yljzmk.cn/voddetail/36587.html
+https://www.dlpqnv.cn/voddetail/29130.html	https://www.yljzmk.cn/voddetail/183333.html
+https://www.dlpqnv.cn/voddetail/17281.html	https://www.yljzmk.cn/voddetail/48246.html
+https://www.dlpqnv.cn/voddetail/244993.html	https://www.yljzmk.cn/voddetail/146189.html
+https://www.dlpqnv.cn/voddetail/215066.html	https://www.yljzmk.cn/voddetail/43256.html
+https://www.dlpqnv.cn/voddetail/213537.html	https://www.yljzmk.cn/voddetail/266450.html
+https://www.dlpqnv.cn/voddetail/62562.html	https://www.yljzmk.cn/voddetail/114678.html
+https://www.dlpqnv.cn/voddetail/18514.html	https://www.yljzmk.cn/voddetail/116122.html
+https://www.dlpqnv.cn/voddetail/105464.html	https://www.yljzmk.cn/voddetail/182763.html
+https://www.dlpqnv.cn/voddetail/201281.html	https://www.yljzmk.cn/voddetail/97225.html
+https://www.dlpqnv.cn/voddetail/193709.html	https://www.yljzmk.cn/voddetail/16177.html
+https://www.dlpqnv.cn/voddetail/126070.html	https://www.yljzmk.cn/voddetail/25289.html
+https://www.dlpqnv.cn/voddetail/195003.html	https://www.yljzmk.cn/voddetail/155332.html
+https://www.dlpqnv.cn/voddetail/175219.html	https://www.yljzmk.cn/voddetail/154941.html
+https://www.dlpqnv.cn/voddetail/240809.html	https://www.yljzmk.cn/voddetail/66084.html
+https://www.dlpqnv.cn/voddetail/155701.html	https://www.yljzmk.cn/voddetail/267136.html
+https://www.dlpqnv.cn/voddetail/72213.html	https://www.yljzmk.cn/voddetail/89439.html
+https://www.dlpqnv.cn/voddetail/241407.html	https://www.yljzmk.cn/voddetail/47272.html
+https://www.dlpqnv.cn/voddetail/176477.html	https://www.yljzmk.cn/voddetail/119579.html
+https://www.dlpqnv.cn/voddetail/237489.html	https://www.yljzmk.cn/voddetail/277804.html
+https://www.dlpqnv.cn/voddetail/228425.html	https://www.yljzmk.cn/voddetail/7003.html
+https://www.dlpqnv.cn/voddetail/180134.html	https://www.yljzmk.cn/voddetail/40207.html
+https://www.dlpqnv.cn/voddetail/136425.html	https://www.yljzmk.cn/voddetail/153361.html
+https://www.dlpqnv.cn/voddetail/33462.html	https://www.yljzmk.cn/voddetail/146839.html
+https://www.dlpqnv.cn/voddetail/103333.html	https://www.yljzmk.cn/voddetail/263917.html
+https://www.dlpqnv.cn/voddetail/17892.html	https://www.yljzmk.cn/voddetail/266015.html
+https://www.dlpqnv.cn/voddetail/173483.html	https://www.yljzmk.cn/voddetail/216166.html
+https://www.dlpqnv.cn/voddetail/41819.html	https://www.yljzmk.cn/voddetail/49427.html
+https://www.dlpqnv.cn/voddetail/87641.html	https://www.yljzmk.cn/voddetail/225966.html
+https://www.dlpqnv.cn/voddetail/233254.html	https://www.yljzmk.cn/voddetail/204827.html
+https://www.dlpqnv.cn/voddetail/208350.html	https://www.yljzmk.cn/voddetail/94799.html
+https://www.dlpqnv.cn/voddetail/201221.html	https://www.yljzmk.cn/voddetail/214548.html
+https://www.dlpqnv.cn/voddetail/6658.html	https://www.yljzmk.cn/voddetail/225127.html
+https://www.dlpqnv.cn/voddetail/276990.html	https://www.yljzmk.cn/voddetail/240453.html
+https://www.dlpqnv.cn/voddetail/162049.html	https://www.yljzmk.cn/voddetail/271167.html
+https://www.dlpqnv.cn/voddetail/36535.html	https://www.yljzmk.cn/voddetail/41746.html
+https://www.dlpqnv.cn/voddetail/109261.html	https://www.yljzmk.cn/voddetail/173411.html
