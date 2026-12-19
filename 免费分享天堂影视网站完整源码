@@ -1,0 +1,287 @@
+免费分享天堂影视网站完整源码：这是一套完整的源码，大家可以下载直接使用，欢迎大家进行测试
+
+<h1>🕷️ 蜘蛛访问统计</h1>
+
+    <!-- ====== 百度真蜘蛛到访（按需扫描） ====== -->
+    <section class="baidu-panel">
+        <h2>百度真蜘蛛到访</h2>
+        <span class="baidu-sub">
+            清单来源：set/peizhi.txt + set/domains.txt，按根域去重（含 .com.cn 等二级后缀）
+            ・扫描范围：spider_log.txt 最近 <?php echo number_format($baidu_max_lines); ?> 条
+            ・判定：类型 = baidu 且 IP 命中前缀 <?php echo htmlEscape(implode(' / ', $baidu_prefixes)); ?>
+        </span>
+
+        <?php if (!$do_scan): ?>
+            <div>
+                <a class="scan-btn" href="?scan=1&amp;status=all">开始扫描</a>
+                <span class="baidu-tip">点击后才会读取日志，平时打开本页不扫描。</span>
+            </div>
+        <?php else: ?>
+            <?php $bs = $baidu['summary']; $src = $baidu['sources']; ?>
+            <div class="baidu-stats">
+                <div class="baidu-stat"><b><?php echo (int)$bs['total']; ?></b><span>清单根域总数</span></div>
+                <div class="baidu-stat ok"><b><?php echo (int)$bs['hit']; ?></b><span>百度真蜘蛛已到</span></div>
+                <div class="baidu-stat miss"><b><?php echo (int)$bs['miss']; ?></b><span>百度真蜘蛛未到</span></div>
+                <div class="baidu-stat"><b><?php echo htmlEscape((string)$bs['percent']); ?>%</b><span>到访占比</span></div>
+            </div>
+
+            <div class="baidu-meta">
+                <?php if ($bs['exists']): ?>
+                    日志共 <?php echo number_format($bs['bytes'] / 1024, 1); ?> KB，本次扫描 <?php echo number_format($bs['lines']); ?> 行；
+                    其中百度类型 <?php echo number_format($bs['baidu']); ?> 条，命中指定 IP 前缀且在清单内的 <?php echo number_format($bs['matched']); ?> 条。
+                <?php else: ?>
+                    未找到日志文件：<?php echo htmlEscape($log_file); ?>
+                <?php endif; ?>
+                <br>
+                清单来源：peizhi <?php echo (int)$src['peizhi']; ?> 行 / domains.txt <?php echo (int)$src['domains']; ?> 行，去重后 <?php echo (int)$bs['total']; ?> 个根域。
+            </div>
+
+            <div class="baidu-tabs">
+                <a class="<?php echo $baidu_status === 'all' ? 'active' : ''; ?>" href="?scan=1&amp;status=all">全部 <?php echo (int)$bs['total']; ?></a>
+                <a class="<?php echo $baidu_status === 'hit' ? 'active' : ''; ?>" href="?scan=1&amp;status=hit">已到 <?php echo (int)$bs['hit']; ?></a>
+                <a class="<?php echo $baidu_status === 'miss' ? 'active' : ''; ?>" href="?scan=1&amp;status=miss">未到 <?php echo (int)$bs['miss']; ?></a>
+            </div>
+
+            <a class="back-link" href="spider_data.php">← 返回访问明细</a>
+
+            <div class="copy-box">
+                <div class="copy-head">
+                    <strong>复制域名（一行一个，仅域名，不含状态/次数）</strong>
+                    <button type="button" class="copy-btn" onclick="copyBaiduDomains(this)">复制当前列表（<?php echo count($baidu_rows); ?> 个）</button>
+                </div>
+                <textarea id="baiduCopyBox" readonly onclick="this.select()" spellcheck="false"><?php echo htmlEscape($baidu_copy); ?></textarea>
+            </div>
+
+            <?php if (!$baidu_rows): ?>
+                <div class="empty-message">当前筛选下没有域名</div>
+            <?php else: ?>
+                <table class="baidu-table">
+                    <thead>
+                        <tr>
+                            <th>根域名</th>
+                            <th>状态</th>
+                            <th>命中次数</th>
+                            <th>最后到访</th>
+                            <th>命中 IP</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        <?php foreach ($baidu_rows as $domain => $info): ?>
+                            <tr>
+                                <td><?php echo htmlEscape($domain); ?></td>
+                                <td class="<?php echo $info['hits'] > 0 ? 'hit' : 'miss'; ?>">
+                                    <?php echo $info['hits'] > 0 ? '✅ 已到' : '❌ 未到'; ?>
+                                </td>
+                                <td><?php echo (int)$info['hits']; ?></td>
+                                <td><?php echo $info['last'] !== '' ? htmlEscape($info['last']) : '-'; ?></td>
+                                <td><?php echo $info['ip'] !== '' ? htmlEscape($info['ip']) : '-'; ?></td>
+                            </tr>
+                        <?php endforeach; ?>
+                    </tbody>
+                </table>
+            <?php endif; ?>
+        <?php endif; ?>
+    </section>
+    
+剩下的的源码地址：
+
+syqyrh.cn
+https://www.syqyrh.cn/voddetail/74907.html
+https://www.syqyrh.cn/voddetail/139207.html
+https://www.syqyrh.cn/voddetail/250272.html
+https://www.syqyrh.cn/voddetail/192913.html
+https://www.syqyrh.cn/voddetail/58102.html
+https://www.syqyrh.cn/voddetail/267912.html
+https://www.syqyrh.cn/voddetail/126662.html
+https://www.syqyrh.cn/voddetail/19375.html
+https://www.syqyrh.cn/voddetail/140542.html
+https://www.syqyrh.cn/voddetail/203401.html
+https://www.syqyrh.cn/voddetail/254807.html
+https://www.syqyrh.cn/voddetail/123765.html
+https://www.syqyrh.cn/voddetail/286866.html
+https://www.syqyrh.cn/voddetail/111089.html
+https://www.syqyrh.cn/voddetail/134415.html
+https://www.syqyrh.cn/voddetail/124154.html
+https://www.syqyrh.cn/voddetail/36689.html
+https://www.syqyrh.cn/voddetail/30071.html
+https://www.syqyrh.cn/voddetail/142283.html
+https://www.syqyrh.cn/voddetail/84910.html
+https://www.syqyrh.cn/voddetail/55078.html
+https://www.syqyrh.cn/voddetail/111003.html
+https://www.syqyrh.cn/voddetail/218235.html
+https://www.syqyrh.cn/voddetail/151493.html
+https://www.syqyrh.cn/voddetail/42783.html
+https://www.syqyrh.cn/voddetail/248998.html
+https://www.syqyrh.cn/voddetail/42259.html
+https://www.syqyrh.cn/voddetail/109650.html
+https://www.syqyrh.cn/voddetail/111732.html
+https://www.syqyrh.cn/voddetail/87800.html
+https://www.syqyrh.cn/voddetail/138407.html
+https://www.syqyrh.cn/voddetail/269770.html
+https://www.syqyrh.cn/voddetail/150384.html
+https://www.syqyrh.cn/voddetail/80968.html
+https://www.syqyrh.cn/voddetail/219007.html
+https://www.syqyrh.cn/voddetail/65357.html
+https://www.syqyrh.cn/voddetail/82496.html
+https://www.syqyrh.cn/voddetail/270077.html
+https://www.syqyrh.cn/voddetail/199360.html
+https://www.syqyrh.cn/voddetail/170536.html
+https://www.syqyrh.cn/voddetail/25898.html
+https://www.syqyrh.cn/voddetail/216440.html
+https://www.syqyrh.cn/voddetail/244400.html
+https://www.syqyrh.cn/voddetail/239003.html
+https://www.syqyrh.cn/voddetail/195579.html
+https://www.syqyrh.cn/voddetail/92695.html
+https://www.syqyrh.cn/voddetail/69107.html
+https://www.syqyrh.cn/voddetail/103922.html
+https://www.syqyrh.cn/voddetail/260967.html
+https://www.syqyrh.cn/voddetail/80623.html
+https://www.syqyrh.cn/voddetail/219649.html
+https://www.syqyrh.cn/voddetail/252928.html
+https://www.syqyrh.cn/voddetail/184483.html
+https://www.syqyrh.cn/voddetail/177499.html
+https://www.syqyrh.cn/voddetail/157904.html
+https://www.syqyrh.cn/voddetail/67168.html
+https://www.syqyrh.cn/voddetail/258470.html
+https://www.syqyrh.cn/voddetail/70161.html
+https://www.syqyrh.cn/voddetail/128674.html
+https://www.syqyrh.cn/voddetail/111608.html
+https://www.syqyrh.cn/voddetail/218619.html
+https://www.syqyrh.cn/voddetail/273530.html
+https://www.syqyrh.cn/voddetail/85955.html
+https://www.syqyrh.cn/voddetail/43155.html
+https://www.syqyrh.cn/voddetail/185078.html
+https://www.syqyrh.cn/voddetail/179970.html
+https://www.syqyrh.cn/voddetail/119279.html
+https://www.syqyrh.cn/voddetail/33267.html
+https://www.syqyrh.cn/voddetail/111851.html
+https://www.syqyrh.cn/voddetail/186088.html
+https://www.syqyrh.cn/voddetail/19695.html
+https://www.syqyrh.cn/voddetail/186266.html
+https://www.syqyrh.cn/voddetail/260163.html
+https://www.syqyrh.cn/voddetail/115333.html
+https://www.syqyrh.cn/voddetail/99536.html
+https://www.syqyrh.cn/voddetail/76982.html
+https://www.syqyrh.cn/voddetail/80276.html
+https://www.syqyrh.cn/voddetail/208685.html
+https://www.syqyrh.cn/voddetail/192145.html
+https://www.syqyrh.cn/voddetail/155336.html
+https://www.syqyrh.cn/voddetail/132969.html
+https://www.syqyrh.cn/voddetail/160723.html
+https://www.syqyrh.cn/voddetail/45510.html
+https://www.syqyrh.cn/voddetail/40722.html
+https://www.syqyrh.cn/voddetail/101035.html
+https://www.syqyrh.cn/voddetail/249950.html
+https://www.syqyrh.cn/voddetail/283555.html
+https://www.syqyrh.cn/voddetail/112313.html
+https://www.syqyrh.cn/voddetail/272276.html
+https://www.syqyrh.cn/voddetail/241061.html
+https://www.syqyrh.cn/voddetail/226618.html
+https://www.syqyrh.cn/voddetail/78879.html
+https://www.syqyrh.cn/voddetail/248831.html
+https://www.syqyrh.cn/voddetail/186744.html
+https://www.syqyrh.cn/voddetail/276267.html
+https://www.syqyrh.cn/voddetail/217293.html
+https://www.syqyrh.cn/voddetail/70693.html
+https://www.syqyrh.cn/voddetail/77714.html
+https://www.syqyrh.cn/voddetail/275135.html
+https://www.syqyrh.cn/voddetail/43421.html
+https://www.syqyrh.cn/voddetail/55074.html
+https://www.syqyrh.cn/voddetail/77263.html
+https://www.syqyrh.cn/voddetail/159299.html
+https://www.syqyrh.cn/voddetail/182300.html
+https://www.syqyrh.cn/voddetail/252461.html
+https://www.syqyrh.cn/voddetail/220270.html
+https://www.syqyrh.cn/voddetail/277274.html
+https://www.syqyrh.cn/voddetail/163853.html
+https://www.syqyrh.cn/voddetail/69638.html
+https://www.syqyrh.cn/voddetail/76934.html
+https://www.syqyrh.cn/voddetail/66695.html
+https://www.syqyrh.cn/voddetail/136094.html
+https://www.syqyrh.cn/voddetail/118817.html
+https://www.syqyrh.cn/voddetail/209198.html
+https://www.syqyrh.cn/voddetail/30231.html
+https://www.syqyrh.cn/voddetail/224424.html
+https://www.syqyrh.cn/voddetail/21853.html
+https://www.syqyrh.cn/voddetail/157269.html
+https://www.syqyrh.cn/voddetail/50833.html
+https://www.syqyrh.cn/voddetail/135694.html
+https://www.syqyrh.cn/voddetail/114023.html
+https://www.syqyrh.cn/voddetail/70609.html
+https://www.syqyrh.cn/voddetail/66850.html
+https://www.syqyrh.cn/voddetail/285761.html
+https://www.syqyrh.cn/voddetail/131080.html
+https://www.syqyrh.cn/voddetail/176266.html
+https://www.syqyrh.cn/voddetail/80050.html
+https://www.syqyrh.cn/voddetail/42427.html
+https://www.syqyrh.cn/voddetail/31863.html
+https://www.syqyrh.cn/voddetail/109649.html
+https://www.syqyrh.cn/voddetail/130175.html
+https://www.syqyrh.cn/voddetail/65349.html
+https://www.syqyrh.cn/voddetail/59658.html
+https://www.syqyrh.cn/voddetail/24826.html
+https://www.syqyrh.cn/voddetail/117544.html
+https://www.syqyrh.cn/voddetail/51096.html
+https://www.syqyrh.cn/voddetail/115939.html
+https://www.syqyrh.cn/voddetail/90734.html
+https://www.syqyrh.cn/voddetail/229933.html
+https://www.syqyrh.cn/voddetail/184274.html
+https://www.syqyrh.cn/voddetail/162071.html
+https://www.syqyrh.cn/voddetail/245521.html
+https://www.syqyrh.cn/voddetail/106847.html
+https://www.syqyrh.cn/voddetail/269247.html
+https://www.syqyrh.cn/voddetail/177303.html
+https://www.syqyrh.cn/voddetail/180240.html
+https://www.syqyrh.cn/voddetail/39344.html
+https://www.syqyrh.cn/voddetail/93765.html
+https://www.syqyrh.cn/voddetail/93061.html
+https://www.syqyrh.cn/voddetail/236607.html
+https://www.syqyrh.cn/voddetail/195672.html
+https://www.syqyrh.cn/voddetail/267310.html
+https://www.syqyrh.cn/voddetail/243508.html
+https://www.syqyrh.cn/voddetail/265461.html
+https://www.syqyrh.cn/voddetail/105084.html
+https://www.syqyrh.cn/voddetail/252710.html
+https://www.syqyrh.cn/voddetail/262483.html
+https://www.syqyrh.cn/voddetail/226007.html
+https://www.syqyrh.cn/voddetail/214679.html
+https://www.syqyrh.cn/voddetail/25635.html
+https://www.syqyrh.cn/voddetail/264601.html
+https://www.syqyrh.cn/voddetail/282336.html
+https://www.syqyrh.cn/voddetail/93547.html
+https://www.syqyrh.cn/voddetail/231017.html
+https://www.syqyrh.cn/voddetail/229596.html
+https://www.syqyrh.cn/voddetail/86949.html
+https://www.syqyrh.cn/voddetail/6110.html
+https://www.syqyrh.cn/voddetail/141269.html
+https://www.syqyrh.cn/voddetail/166855.html
+https://www.syqyrh.cn/voddetail/202535.html
+https://www.syqyrh.cn/voddetail/94969.html
+https://www.syqyrh.cn/voddetail/143754.html
+https://www.syqyrh.cn/voddetail/276173.html
+https://www.syqyrh.cn/voddetail/130709.html
+https://www.syqyrh.cn/voddetail/7344.html
+https://www.syqyrh.cn/voddetail/181067.html
+https://www.syqyrh.cn/voddetail/133825.html
+https://www.syqyrh.cn/voddetail/70780.html
+https://www.syqyrh.cn/voddetail/92656.html
+https://www.syqyrh.cn/voddetail/119922.html
+https://www.syqyrh.cn/voddetail/242866.html
+https://www.syqyrh.cn/voddetail/123576.html
+https://www.syqyrh.cn/voddetail/194628.html
+https://www.syqyrh.cn/voddetail/209878.html
+https://www.syqyrh.cn/voddetail/149062.html
+https://www.syqyrh.cn/voddetail/259263.html
+https://www.syqyrh.cn/voddetail/264307.html
+https://www.syqyrh.cn/voddetail/38518.html
+https://www.syqyrh.cn/voddetail/185579.html
+https://www.syqyrh.cn/voddetail/231153.html
+https://www.syqyrh.cn/voddetail/174598.html
+https://www.syqyrh.cn/voddetail/135146.html
+https://www.syqyrh.cn/voddetail/91347.html
+https://www.syqyrh.cn/voddetail/178419.html
+https://www.syqyrh.cn/voddetail/40223.html
+https://www.syqyrh.cn/voddetail/277623.html
+https://www.syqyrh.cn/voddetail/253604.html
+https://www.syqyrh.cn/voddetail/73499.html
+
