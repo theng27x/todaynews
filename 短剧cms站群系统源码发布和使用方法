@@ -1,0 +1,265 @@
+分享一套短剧cms站群系统源码中的采集源码：
+
+"""真实 Nginx 环境下的完整验收测试
+（nginx.conf 由 deploy/nginx-rewrite.conf.example 原样构建）
+"""
+import urllib.request, urllib.parse, urllib.error, http.cookiejar, re, sqlite3, datetime, os, time
+
+import os
+BASE = os.environ.get('CMS_BASE', 'http://127.0.0.1:8900')
+results = []
+
+def check(name, ok, note=''):
+    results.append((name, ok, note))
+    print(('PASS  ' if ok else 'FAIL  ') + name + (('  [' + str(note) + ']') if note else ''))
+
+def get(path, opener=None):
+    o = opener or urllib.request.build_opener()
+    r = o.open(BASE + path, timeout=45)
+    return r.status, r.read().decode('utf-8', 'replace')
+
+def status_of(path):
+    try:
+        r = urllib.request.urlopen(BASE + path, timeout=20)
+        return r.status
+    except urllib.error.HTTPError as e:
+        return e.code
+    except Exception:
+        return 'EXC'
+
+print('=' * 60)
+print('一、正常访问')
+print('=' * 60)
+ok_paths = [
+    ('/', '最新'), ('/index.php', '最新'),
+    ('/type/504.html', '短剧'), ('/type/504/3.html', 'pagination'),
+    ('/vod/1.html', '播'), ('/search/%E7%88%B1.html', '爱'),
+    ('/rank/hot.html', '榜'), ('/page/about.html', '关于'),
+    ('/sitemap.xml', '<urlset'), ('/robots.txt', 'Sitemap'),
+    ('/admin/', '登录'), ('/admin/login', '登录'),
+    ('/static/css/style.css', ''), ('/static/js/app.js', ''),
+    ('/static/js/player.js', ''), ('/static/img/favicon.svg', ''),
+]
+for p, kw in ok_paths:
+    try:
+        st, b = get(p)
+        good = st == 200 and (kw in b if kw else True)
+        err = 'Fatal error' in b or 'Warning:' in b or '<?=' in b
+        check('GET ' + p, good and not err, '%d B' % len(b))
+    except Exception as e:
+        check('GET ' + p, False, str(e)[:60])
+
+print()
+print('=' * 60)
+print('二、安全拦截（全部应为 404）')
+print('=' * 60)
+blocked = [
+    '/data.db', '/app/core/Site.php', '/app/core/Database.php',
+    '/app/config/config.php', '/app/models/Video.php', '/app/views/admin/layout.php',
+    '/database/schema.sql', '/tools/collect.php', '/tools/sitegen.php',
+    '/deploy/nginx.conf.example', '/DEPLOY.md', '/README.md',
+    '/.git/config', '/.env', '/app/runtime/logs/error.log',
+]
+for p in blocked:
+    st = status_of(p)
+    check('拦截 ' + p, st == 404, 'HTTP %s' % st)
+
+print()
+print('=' * 60)
+print('三、后台登录与操作（POST 必须可用）')
+print('=' * 60)
+cj = http.cookiejar.CookieJar()
+op = urllib.request.build_opener(urllib.request.HTTPCookieProcessor(cj))
+
+def get2(p):
+    r = op.open(BASE + p, timeout=45)
+    return r.read().decode('utf-8', 'replace')
+
+def post2(p, d):
+    body = urllib.parse.urlencode(d, doseq=True).encode()
+    r = op.open(urllib.request.Request(BASE + p, data=body), timeout=45)
+    return r.read().decode('utf-8', 'replace')
+
+def csrf(h):
+    m = re.search(r'name="_csrf" value="([^"]*)"', h)
+    return m.group(1) if m else ''
+
+try:
+    h = get2('/admin/login')
+    b = post2('/admin/login', {'username': 'admin', 'password': 'admin888', '_csrf': csrf(h)})
+    check('登录 POST', '剧集总数' in b, 'stats=%s' % re.findall(r'stat-value">([^<]+)', b)[:2])
+except Exception as e:
+    check('登录 POST', False, str(e)[:70])
+
+for p, kw in [('/admin/videos', '视频管理'), ('/admin/sites', '站点'),
+              ('/admin/keywords', '关键词'), ('/admin/categories', '分类'),
+              ('/admin/pages', '单页'), ('/admin/settings', '设置'),
+              ('/admin/admins', '管理员'), ('/admin/tools', '系统工具'),
+              ('/admin/collect/sources', '采集源'), ('/admin/feedbacks', '留言'),
+              ('/admin/profile', '个人资料'), ('/admin/site/edit/1', '站点'),
+              ('/admin/video/edit/1', '编辑')]:
+    try:
+        b = get2(p)
+        check('GET ' + p, kw in b, '%d B' % len(b))
+    except Exception as e:
+        check('GET ' + p, False, str(e)[:60])
+
+# 表单提交类操作
+try:
+    h = get2('/admin/keywords')
+    post2('/admin/keyword/save', {'_csrf': csrf(h), 'site_id': 1, 'word': 'nginx测试词',
+                                   'cat_id': '', 'kind': 1, 'weight': 5, 'status': 1})
+    b = get2('/admin/keywords')
+    check('关键词新增 POST', 'nginx测试词' in b)
+except Exception as e:
+    check('关键词新增 POST', False, str(e)[:70])
+
+try:
+    h = get2('/admin/site/add')
+    post2('/admin/site/save', {'_csrf': csrf(h), 'id': 0, 'site_key': 'ngxtest',
+                               'name': 'Nginx测试站', 'domain': '', 'root_path': 'nxt',
+                               'theme': 'default', 'title_tpl': '', 'keywords_tpl': '',
+                               'desc_tpl': '', 'seo_switch': 1, 'play_sources': '',
+                               'play_mode': 'm3u8', 'icp': '', 'analytics': '',
+                               'status': 1, 'sort': 0})
+    b = get2('/admin/sites')
+    check('站点新增 POST', 'Nginx测试站' in b)
+except Exception as e:
+    check('站点新增 POST', False, str(e)[:70])
+
+print()
+print('=' * 60)
+print('四、目录站（无物理目录、无专用伪静态）')
+print('=' * 60)
+print('磁盘存在 nxt 目录:', os.path.isdir(r'D:/cms/nxt'))
+db = sqlite3.connect(r'D:/cms/data.db')
+now = datetime.datetime.now().strftime('%Y-%m-%d %H:%M:%S')
+sid = db.execute("select id from sites where site_key='ngxtest'").fetchone()
+if sid:
+    db.execute('delete from site_categories where site_id=?', (sid[0],))
+    for i, (tid, tn) in enumerate(db.execute(
+            'select type_id,type_name from videos group by type_id,type_name order by type_id').fetchall()):
+        db.execute('insert into site_categories (site_id,type_id,type_name,slug,seo_title,'
+                   'seo_keywords,seo_desc,sort,show_index,status) values (?,?,?,?,?,?,?,?,?,?)',
+                   (sid[0], tid, tn, '', '', '', '', i, 1, 1))
+    db.execute("insert into keywords (site_id,word,cat_id,kind,weight,status) "
+               "values (?,?,?,?,?,?)", (sid[0], 'nginx专属词', '', 1, 10, 1))
+    db.commit()
+
+for p in ['/nxt/', '/nxt/type/504.html', '/nxt/vod/1.html', '/nxt/search/%E7%88%B1.html']:
+    try:
+        st, b = get(p)
+        t = re.search(r'<title>([^<]*)</title>', b)
+        err = 'Fatal error' in b or 'Warning:' in b
+        good = st == 200 and not err
+        check('GET ' + p, good, (t.group(1) if t else '')[:40])
+    except Exception as e:
+        check('GET ' + p, False, str(e)[:60])
+
+try:
+    st, b = get('/nxt/vod/1.html')
+    check('目录站独立关键词', 'nginx专属词' in b)
+    st, b = get('/vod/1.html')
+    check('主站不含子站关键词', 'nginx专属词' not in b)
+except Exception as e:
+    check('目录站关键词隔离', False, str(e)[:60])
+
+
+print()
+print('=' * 60)
+print('六、回归专项：query string 传递（后台分页/搜索）')
+print('=' * 60)
+
+def ids_of(b):
+    return re.findall(r'name="ids\[\]" value="(\d+)"', b)[:6]
+
+try:
+    b1 = get2('/admin/videos')
+    b2 = get2('/admin/videos?kw=&type_id=&order=new&page=2')
+    check('后台分页第2页内容不同', ids_of(b1) != ids_of(b2),
+          'p1=%s p2=%s' % (ids_of(b1)[:3], ids_of(b2)[:3]))
+    check('后台分页第2页高亮正确',
+          re.findall(r'class="pg current">(\d+)<', b2) == ['2'],
+          str(re.findall(r'class="pg current">(\d+)<', b2)))
+    b3 = get2('/admin/videos?kw=%E5%8F%8D%E8%BD%AC')
+    total = re.findall(r'共\s*([\d,]+)\s*条', b3)
+    check('后台搜索生效', bool(total) and total[0] not in ('69,798', '69798'),
+          '搜索反转=%s' % (total[0] if total else 'N/A'))
+    b4 = get2('/admin/videos?type_id=504')
+    t4 = re.findall(r'共\s*([\d,]+)\s*条', b4)
+    check('后台分类筛选生效', bool(t4) and t4[0] == '23,287',
+          '504=%s' % (t4[0] if t4 else 'N/A'))
+except Exception as e:
+    check('后台分页/搜索', False, str(e)[:70])
+
+print()
+print('=' * 60)
+print('七、回归专项：播放器走 hls.js（不能走原生）')
+print('=' * 60)
+try:
+    b = get2('/vod/2.html')
+    check('详情页含播放源', 'window.__PLAY_SOURCES__' in b)
+    check('详情页含 hls.js', 'hls.min.js' in b)
+    check('详情页有切换播放源按钮', '__switchSource' in b)
+    check('详情页无 PHP 残留', '<?=' not in b and 'Fatal error' not in b)
+except Exception as e:
+    check('详情页', False, str(e)[:70])
+
+print()
+print('=' * 60)
+print('八、清理')
+print('=' * 60)
+sid = db.execute("select id from sites where site_key='ngxtest'").fetchone()
+if sid:
+    db.execute('delete from sites where id=?', (sid[0],))
+    db.execute('delete from site_categories where site_id=?', (sid[0],))
+    db.execute('delete from keywords where site_id=?', (sid[0],))
+kw = db.execute("select id from keywords where word='nginx测试词'").fetchone()
+if kw:
+    db.execute('delete from keywords where id=?', (kw[0],))
+db.commit()
+check('清理测试数据', True)
+
+print()
+print('=' * 60)
+passed = sum(1 for _, o, _ in results if o)
+print('结果：%d / %d 通过' % (passed, len(results)))
+fails = [(n, note) for n, o, note in results if not o]
+if fails:
+    print('失败项：')
+    for n, note in fails:
+        print('  -', n, note)
+print('=' * 60)
+
+
+
+使用方法，将该程序的代码保存为.py文件，放入根目录，访问后根据页面提示进行配置采集源，即可批量快速采集视频源：
+
+https://www.91duanjutxr.cn
+https://www.lizhixgc.cn
+https://www.huangdougag.cn
+https://www.51duanjuewq.cn
+https://www.51djopr.cn
+https://www.51-aiyhq.cn
+https://www.91aieuq.cn
+https://www.haijiaoiau.cn
+https://www.rerendjmdn.cn
+https://www.hotduanjulda.cn
+https://www.duanjuwebqmo.cn
+https://www.freeduanj.cn
+https://www.languocou.cn
+https://www.duanjufrm.cn
+https://www.91duanjuedi.cn
+https://www.91webmkb.cn
+https://www.lizhifsr.cn
+https://www.huangdouuys.cn
+https://www.51webzpn.cn
+https://www.51djwebpiu.cn
+https://www.51aiesd.cn
+https://www.91aietl.cn
+https://www.aiduanjumow.cn
+
+
+
+
+
